@@ -1,0 +1,7 @@
+streamlit>=1.50
+plotly>=6
+pandas>=2
+networkx>=3
+numpy>=2
+scipy>=1.11
+pytest>=8

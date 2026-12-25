@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo công ty giả lập</title>
+<style>
+:root {
+  color-scheme: light;
+  --page:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666;
+  --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,.10);
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600;
+  --neutral:#c2c2c2; --good:#006c10; --bad:#dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+    --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10);
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05;
+    --neutral:#5a5a5a; --good:#53c556; --bad:#eb6263;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+  --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10);
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05;
+  --neutral:#5a5a5a; --good:#53c556; --bad:#eb6263;
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main, header { max-width:1100px; margin:0 auto; padding:0 16px; }
+header { padding-top:20px; }
+h1 { font-size:24px; margin:0 0 4px; }
+h2 { font-size:18px; margin:24px 0 8px; }
+h3 { font-size:15px; margin:0 0 2px; }
+.sub { color:var(--ink2); margin:0 0 8px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin:12px 0; min-width:0; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:12px; }
+.grid2 > .card { margin:0; }
+#bar { position:sticky; top:0; z-index:5; background:var(--page); border-bottom:1px solid var(--border); padding:8px 0; }
+#bar .row { max-width:1100px; margin:0 auto; padding:0 16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+button, select, input[type=text], input[type=number] { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--axis); border-radius:6px; padding:4px 10px; }
+button { cursor:pointer; min-width:38px; }
+#week { flex:1 1 220px; accent-color:var(--s1); }
+#weeklabel { font-weight:600; min-width:9.5em; font-variant-numeric:tabular-nums; }
+.tabs { display:flex; gap:4px; flex-wrap:wrap; margin-top:12px; }
+.tabs button[aria-selected=true] { background:var(--ink); color:var(--surface); border-color:var(--ink); }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-top:12px; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px 14px; }
+.tile .v { font-size:26px; font-weight:600; }
+.tile .l, .tile .h { color:var(--ink2); font-size:13px; }
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--ink2); margin:4px 0; }
+.legend i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
+.legend i.box { height:10px; width:10px; }
+.chart { position:relative; width:100%; }
+.chart svg { display:block; width:100%; }
+svg text { fill:var(--ink2); font-size:11px; font-variant-numeric:tabular-nums; }
+#tip { position:fixed; z-index:20; display:none; pointer-events:none; background:var(--surface); border:1px solid var(--axis); border-radius:6px; padding:6px 10px; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.18); white-space:nowrap; }
+#tip i { display:inline-block; width:12px; height:3px; margin-right:6px; vertical-align:middle; }
+#tip b { margin-right:6px; }
+details { font-size:13px; margin-top:6px; }
+summary { cursor:pointer; color:var(--ink2); }
+.scroll { overflow:auto; max-height:420px; }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th, td { text-align:right; padding:4px 8px; border-bottom:1px solid var(--grid); font-variant-numeric:tabular-nums; }
+th { position:sticky; top:0; background:var(--surface); color:var(--ink2); font-weight:600; }
+th.sort { cursor:pointer; }
+th:first-child, td:first-child, td.text, th.text { text-align:left; }
+tr.pick { cursor:pointer; }
+tr.pick:hover, tr.picked { background:var(--page); }
+.stack { display:flex; gap:2px; height:28px; margin:2px 0 10px; }
+.stack div { border-radius:4px; overflow:hidden; white-space:nowrap; font-size:12px; line-height:28px; padding-left:6px; }
+ul.log { list-style:none; margin:0; padding:0; font-size:14px; }
+ul.log li { padding:3px 0; border-bottom:1px solid var(--grid); }
+.filters { display:flex; gap:10px 16px; flex-wrap:wrap; align-items:center; margin:8px 0; font-size:14px; }
+.badge { display:inline-block; padding:1px 8px; border-radius:999px; border:1px solid var(--axis); font-size:13px; }
+.yes { color:var(--good); font-weight:600; } .no { color:var(--bad); font-weight:600; }
+.hidden { display:none !important; }
+a.person { color:inherit; cursor:pointer; text-decoration:underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Công ty giả lập: ai hợp tác, ai lừa, ai tha thứ?</h1>
+  <p class="sub" id="subtitle"></p>
+  <details class="card" id="checks"></details>
+  <div class="card" id="quick"></div>
+</header>
+
+<div id="bar">
+  <div class="row">
+    <button id="play" title="Chạy / dừng">▶</button>
+    <button id="prev" title="Lùi 1 tuần">◀</button>
+    <button id="next" title="Tới 1 tuần">▶▏</button>
+    <span id="weeklabel"></span>
+    <input type="range" id="week" min="0" step="1" aria-label="Chọn tuần">
+    <label>Tốc độ <select id="speed">
+      <option value="1">1 tuần/nhịp</option><option value="5" selected>5 tuần/nhịp</option><option value="20">20 tuần/nhịp</option>
+    </select></label>
+  </div>
+</div>
+
+<main>
+  <div class="tiles" id="tiles"></div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+
+  <section id="tab-trend">
+    <p class="sub">Đường biểu đồ là trung bình 10 tuần gần nhất. Vạch dọc là tuần đang xem; bấm vào biểu đồ để nhảy tới tuần đó.</p>
+    <div class="grid2" id="charts"></div>
+    <div class="card">
+      <h3>Được rủ thì người ta làm gì, tuỳ theo đang nhớ gì về người rủ</h3>
+      <p class="sub">Cộng dồn từ tuần 1 đến tuần đang xem. "Ý định" tính trước khi lỡ tay.</p>
+      <div class="legend" id="resp-legend"></div>
+      <div id="resp"></div>
+    </div>
+    <div class="card">
+      <h3>Người ta rủ ai, xét theo vai trò</h3>
+      <p class="sub">Cộng dồn đến tuần đang xem. Nếu vai trò không ảnh hưởng gì, "cao hơn" và "thấp hơn" xấp xỉ bằng nhau.</p>
+      <div id="relwho"></div>
+    </div>
+  </section>
+
+  <section id="tab-people" class="hidden">
+    <div class="filters">
+      <label>Mục tiêu <select id="f-goal"></select></label>
+      <label>Tìm số người <input type="number" id="f-id" min="0" style="width:6em"></label>
+      <span class="sub">Bấm vào tiêu đề cột để sắp xếp, bấm vào một dòng để xem chi tiết.</span>
+    </div>
+    <div class="card scroll"><table id="people"></table></div>
+    <div id="detail"></div>
+  </section>
+
+  <section id="tab-network" class="hidden">
+    <div class="filters">
+      <label>Xem <select id="n-kind"><option value="coop">Hợp tác (cả hai làm thật)</option><option value="sab">Phá hoại</option></select></label>
+      <label>Khoảng <select id="n-window"><option value="50">50 tuần gần nhất</option><option value="all">Từ tuần 1</option><option value="10">10 tuần gần nhất</option></select></label>
+      <label>Chỉ hiện <input type="number" id="n-top" value="120" min="10" max="1000" step="10" style="width:6em"> cặp mạnh nhất</label>
+    </div>
+    <div class="card">
+      <div class="legend" id="net-legend"></div>
+      <div class="chart" id="net"></div>
+      <p class="sub">Mỗi chấm là một người (to hơn = vai trò cao hơn). Đường đậm hơn = lặp lại nhiều hơn. Vị trí cố định theo việc ai hợp tác với ai trong cả trận. Bấm vào chấm để xem người đó.</p>
+    </div>
+    <div class="card"><h3>10 cặp đứng đầu</h3><div id="net-top"></div></div>
+  </section>
+
+  <section id="tab-log" class="hidden">
+    <div class="filters" id="log-filters"></div>
+    <div class="card"><h3 id="log-title"></h3><ul class="log" id="log"></ul></div>
+  </section>
+
+  <section id="tab-robust" class="hidden"></section>
+  <section id="tab-help" class="hidden"></section>
+</main>
+<div id="tip"></div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const N = D.n, T = D.T;
+const ATTR = ["năng lực", "giao tiếp", "vai trò"];
+const MEMORY = ["Chưa biết", "Tử tế", "Chơi xấu"];
+const HONEST = 1, BAD = 2, NICE = 1;
+
+function bytes(b64) { return Uint8Array.from(atob(b64), c => c.charCodeAt(0)); }
+const attrs = bytes(D.attrs);
+const money = new Int32Array(bytes(D.money).buffer);
+const attrOf = (t, i, k) => attrs[(t * N + i) * 3 + k];
+const moneyOf = (t, i) => money[t * N + i] / 100;
+const events = D.events.map(week => week.map(row => {
+  const type = D.types[row[0]], e = { type };
+  D.fields[type].forEach((f, k) => { e[f] = row[k + 1]; });
+  return e;
+}));
+
+const $ = id => document.getElementById(id);
+function el(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  node.append(...kids.filter(x => x !== null && x !== undefined));
+  return node;
+}
+function svg(tag, props) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(props || {})) node.setAttribute(k, v);
+  return node;
+}
+const pct = v => v === null || v === undefined ? "–" : (100 * v).toFixed(0) + "%";
+const num = (v, d = 1) => v === null || v === undefined ? "–" : Number(v).toFixed(d);
+const css = name => `var(${name})`;
+
+let week = T;
+const redrawOnResize = [];
+const onWeek = [];
+
+/* ---------- câu tiếng Việt (bản JS của text.py) ---------- */
+const signed = v => (v >= 0 ? "+" : "") + v.toFixed(1);
+const moveText = (m, slip) => (m === HONEST ? "làm thật" : "gian") + (slip ? " (lỡ tay)" : "");
+function sentence(e) {
+  const a = "#" + e.a, b = "#" + e.b, attr = e.attr === null || e.attr === undefined ? "" : ATTR[e.attr];
+  switch (e.type) {
+    case "train": return e.ok ? `${a} tự rèn ${attr} và tăng 1 điểm.` : `${a} tự rèn ${attr} nhưng chưa tiến bộ.`;
+    case "help":
+      if (e.attr === null) return `${a} định giúp ${b} nhưng không còn gì hơn để chỉ.`;
+      return e.ok ? `${a} giúp ${b}: ${b} tăng 1 điểm ${attr}.` : `${a} giúp ${b} về ${attr} nhưng chưa có kết quả.`;
+    case "sabotage": {
+      const seen = e.detected ? "Bị phát hiện!" : "Không ai biết.";
+      return e.ok ? `${a} phá ${b}: ${b} mất 1 điểm ${attr}. ${seen}` : `${a} tìm cách phá ${b} nhưng không thành. ${seen}`;
+    }
+    case "refused": return `${a} rủ ${b} làm chung nhưng bị từ chối.`;
+    case "busy": return `${a} rủ ${b} nhưng ${b} đang bận.`;
+    case "project": return `${a} và ${b} làm dự án chung: ${a} ${moveText(e.move_a, e.slip_a)} (${signed(e.gain_a)} tiền), ${b} ${moveText(e.move_b, e.slip_b)} (${signed(e.gain_b)} tiền).`;
+    case "tradeoff": return `${a} phải đánh đổi: ${attr} tụt từ ${e.old} xuống ${e.new}.`;
+    case "role_comp": return `${a} mất 1 điểm vai trò, ghế đó sang ${b}.`;
+    case "role_share": return `1 điểm vai trò rời ${a} và được chuyển cho ${b}.`;
+    case "gossip": return `Tin đồn: ${e.hearers.map(h => "#" + h).join(", ")} nghe rằng ${a} chơi xấu ${b}.`;
+    default: return e.type;
+  }
+}
+
+/* ---------- tooltip ---------- */
+const tip = $("tip");
+function showTip(x, y, title, rows) {
+  tip.replaceChildren(el("div", { text: title }), ...rows.map(r => {
+    const line = el("div");
+    if (r.color) { const k = el("i"); k.style.background = r.color; line.append(k); }
+    line.append(el("b", { text: r.value }), el("span", { text: r.name }));
+    return line;
+  }));
+  tip.style.display = "block";
+  tip.style.left = Math.min(x + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.min(y + 14, innerHeight - tip.offsetHeight - 8) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+/* ---------- biểu đồ đường ---------- */
+function rolling(values, win) {
+  let total = 0, count = 0;
+  return values.map((v, i) => {
+    if (v !== null) { total += v; count++; }
+    if (i >= win && values[i - win] !== null) { total -= values[i - win]; count--; }
+    return count ? total / count : null;
+  });
+}
+function niceTicks(lo, hi, n = 4) {
+  const raw = (hi - lo) / n || 1, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = [];
+  for (let v = Math.floor(lo / step) * step; v <= hi + step * 0.999; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+/* series: [{name,color,values}] với values[i] ứng với xs[i] */
+function lineChart(host, series, opts) {
+  const fmt = opts.fmt || (v => num(v));
+  const xs = opts.xs || series[0].values.map((_, i) => i + 1);
+  let cursor = null, X = null;
+  function draw() {
+    const W = host.clientWidth;
+    if (!W) return;
+    const H = opts.height || 200, L = 44, R = 12, T0 = 8, B = 22;
+    const all = series.flatMap(s => s.values).filter(v => v !== null);
+    let lo = opts.min !== undefined ? opts.min : Math.min(...all);
+    let hi = opts.max !== undefined ? opts.max : Math.max(...all);
+    if (!all.length) { lo = 0; hi = 1; }
+    if (hi === lo) hi = lo + 1;
+    const ticks = niceTicks(lo, hi);
+    lo = ticks[0]; hi = ticks[ticks.length - 1];
+    const x0 = xs[0], x1 = Math.max(xs[xs.length - 1], x0 + 1);
+    X = t => L + (W - L - R) * (t - x0) / (x1 - x0);
+    const Y = v => T0 + (H - T0 - B) * (1 - (v - lo) / (hi - lo));
+    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": opts.title || "" });
+    ticks.forEach(v => {
+      root.append(svg("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: css(v === lo ? "--axis" : "--grid") }));
+      const label = svg("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" });
+      label.textContent = fmt(v);
+      root.append(label);
+    });
+    niceTicks(x0, x1, 5).filter(t => t >= x0 && t <= x1).forEach(t => {
+      const label = svg("text", { x: X(t), y: H - 6, "text-anchor": "middle" });
+      label.textContent = t;
+      root.append(label);
+    });
+    series.forEach(s => {
+      let d = "", pen = false;
+      s.values.forEach((v, i) => {
+        if (v === null) { pen = false; return; }
+        d += (pen ? "L" : "M") + X(xs[i]).toFixed(1) + " " + Y(v).toFixed(1);
+        pen = true;
+      });
+      root.append(svg("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    });
+    cursor = svg("line", { y1: T0, y2: H - B, stroke: css("--ink"), "stroke-width": 1, opacity: .7 });
+    const hover = svg("line", { y1: T0, y2: H - B, stroke: css("--ink2"), "stroke-width": 1, opacity: 0 });
+    const hit = svg("rect", { x: L, y: T0, width: Math.max(0, W - L - R), height: H - T0 - B, fill: "transparent" });
+    const at = ev => {
+      const box = root.getBoundingClientRect();
+      const t = x0 + (x1 - x0) * ((ev.clientX - box.left) * W / box.width - L) / (W - L - R);
+      let best = 0;
+      xs.forEach((v, i) => { if (Math.abs(v - t) < Math.abs(xs[best] - t)) best = i; });
+      return best;
+    };
+    hit.addEventListener("pointermove", ev => {
+      const i = at(ev);
+      hover.setAttribute("x1", X(xs[i])); hover.setAttribute("x2", X(xs[i])); hover.setAttribute("opacity", .6);
+      showTip(ev.clientX, ev.clientY, "Tuần " + xs[i],
+        series.map(s => ({ color: s.color, value: s.values[i] === null ? "–" : fmt(s.values[i]), name: s.name })));
+    });
+    hit.addEventListener("pointerleave", () => { hover.setAttribute("opacity", 0); hideTip(); });
+    hit.addEventListener("click", ev => setWeek(xs[at(ev)]));
+    root.append(cursor, hover, hit);
+    host.replaceChildren(root);
+    move();
+  }
+  function move() {
+    if (!cursor || !X) return;
+    const t = Math.max(xs[0], week);
+    cursor.setAttribute("x1", X(t)); cursor.setAttribute("x2", X(t));
+  }
+  draw();
+  return { draw, move };
+}
+function legend(items, box) {
+  return el("div", { class: "legend" }, ...items.map(it => {
+    const key = el("i", { class: box ? "box" : "" });
+    key.style.background = it.color;
+    return el("span", {}, key, it.name);
+  }));
+}
+function tableView(series, fmt) {
+  const rows = [];
+  for (let t = 1; t <= T; t += (t === 1 ? 24 : 25)) rows.push(t);
+  if (rows[rows.length - 1] !== T) rows.push(T);
+  const table = el("table", {}, el("tr", {}, el("th", { text: "Tuần" }), ...series.map(s => el("th", { text: s.name }))),
+    ...rows.map(t => el("tr", {}, el("td", { text: t }), ...series.map(s => el("td", { text: s.values[t - 1] === null ? "–" : fmt(s.values[t - 1]) })))));
+  return el("details", {}, el("summary", { text: "Xem số liệu" }), el("div", { class: "scroll" }, table));
+}
+
+/* ---------- tab Diễn biến ---------- */
+const S = D.series;
+const sm = key => rolling(S[key], 10);
+const COL = [css("--s1"), css("--s2"), css("--s3"), css("--s4")];
+const named = (names, keys) => names.map((name, i) => ({ name, color: COL[i], values: sm(keys[i]) }));
+const goalSeries = field => named(D.goalNames.map(g => "Mục tiêu " + g), [0, 1, 2].map(g => `goal${g}_${field}`));
+const CHARTS = [
+  ["Mọi người dùng lượt của mình làm gì", "Tỷ lệ từng hành động trong tuần.", named(["Giúp", "Rủ làm chung", "Phá", "Tự rèn"], ["share_help", "share_invite", "share_sabotage", "share_train"]), { fmt: pct, min: 0 }],
+  ["Tỷ lệ làm thật", "Trong các dự án diễn ra, bao nhiêu phần trăm người tham gia bỏ công thật.", named(["Làm thật"], ["honest_rate"]), { fmt: pct, min: 0, max: 1 }],
+  ["Phá hoại", "Số vụ mỗi tuần.", named(["Ra tay", "Thành công", "Bị phát hiện"], ["sabotage", "sabotage_ok", "sabotage_detected"]), { fmt: v => num(v, 0), min: 0 }],
+  ["Tha thứ", "Trong các lần chủ động hợp tác (rủ, hoặc nhận lời và làm thật), bao nhiêu phần hướng tới người mình đang nhớ là chơi xấu.", named(["Tỷ lệ tha thứ"], ["forgive_rate"]), { fmt: pct, min: 0, max: 1 }],
+  ["Bất bình đẳng tiền (Gini)", "0 = ai cũng như nhau, càng gần 1 càng chênh. Tính trên tiền đã tịnh tiến để không âm.", named(["Gini"], ["gini"]), { fmt: v => num(v, 2), min: 0 }],
+  ["Tiền trung bình", "", named(["Tiền trung bình"], ["money_mean"]), { fmt: v => num(v, 0) }],
+  ["Chỉ số trung bình toàn công ty", "Thang 0 đến 10.", named(["Năng lực", "Giao tiếp", "Vai trò"], ["skill_mean", "comm_mean", "role_mean"]), { fmt: v => num(v), min: 0, max: 10 }],
+  ["Ba nhóm mục tiêu: tiền", "Tiền trung bình của mỗi nhóm.", goalSeries("money"), { fmt: v => num(v, 0) }],
+  ["Ba nhóm mục tiêu: vai trò", "Vai trò trung bình của mỗi nhóm.", goalSeries("role"), { fmt: v => num(v) }],
+  ["Ba nhóm mục tiêu: tổng chỉ số", "Năng lực + giao tiếp + vai trò, trung bình mỗi nhóm.", goalSeries("total"), { fmt: v => num(v) }],
+];
+const charts = CHARTS.map(([title, note, series, opts]) => {
+  const host = el("div", { class: "chart" });
+  $("charts").append(el("div", { class: "card" }, el("h3", { text: title }), note ? el("p", { class: "sub", text: note }) : null,
+    series.length > 1 ? legend(series) : null, host, tableView(series, opts.fmt)));
+  return { host, series, opts: { ...opts, title }, api: null };
+});
+function drawCharts() { charts.forEach(c => { c.api = lineChart(c.host, c.series, c.opts); }); }
+redrawOnResize.push(["trend", drawCharts]);
+onWeek.push(() => charts.forEach(c => c.api && c.api.move()));
+
+/* phản hồi theo trí nhớ & vai trò: cộng dồn */
+const respCum = [[[0, 0, 0], [0, 0, 0], [0, 0, 0]]], relCum = [[0, 0, 0]], baseCum = [0];
+for (let t = 1; t <= T; t++) {
+  const resp = respCum[t - 1].map(r => r.slice()), rel = relCum[t - 1].slice();
+  for (const e of events[t]) {
+    if (e.type !== "refused" && e.type !== "project" && e.type !== "busy") continue;
+    rel[e.rel]++;
+    if (e.type === "refused") resp[e.mem_b][0]++;
+    if (e.type === "project") resp[e.mem_b][e.slip_b ? (e.move_b === HONEST ? 2 : 1) : e.move_b]++;
+  }
+  /* mốc nếu chọn người không nhìn vai trò: tỷ lệ cặp "ngang vai trò" đầu tuần */
+  const hist = new Array(11).fill(0);
+  for (let i = 0; i < N; i++) hist[attrOf(t - 1, i, 2)]++;
+  let close = 0;
+  for (let r = 0; r <= 10; r++) for (let q = Math.max(0, r - 1); q <= Math.min(10, r + 1); q++) close += hist[r] * (r === q ? hist[r] - 1 : hist[q]);
+  respCum.push(resp); relCum.push(rel); baseCum.push(baseCum[t - 1] + close / (N * (N - 1)));
+}
+const RESP = [{ i: 1, name: "Làm thật", color: css("--s1"), ink: "#fff" }, { i: 2, name: "Gian", color: css("--s2"), ink: "#fff" }, { i: 0, name: "Từ chối", color: css("--neutral"), ink: css("--ink") }];
+$("resp-legend").append(...legend(RESP, true).childNodes);
+function renderResp() {
+  const rows = [1, 2, 0].map(mem => {
+    const counts = respCum[week][mem], total = counts[0] + counts[1] + counts[2];
+    const bar = el("div", { class: "stack" });
+    RESP.forEach(r => {
+      if (!counts[r.i]) return;
+      const share = counts[r.i] / total, seg = el("div", { text: share > .08 ? pct(share) : "" });
+      seg.style.flex = share; seg.style.background = r.color; seg.style.color = r.ink;
+      seg.title = `${r.name}: ${counts[r.i]} lần (${pct(share)})`;
+      bar.append(seg);
+    });
+    return el("div", {}, el("div", { text: `Người rủ đang được nhớ là "${MEMORY[mem]}" — ${total} lời mời` }), total ? bar : el("p", { class: "sub", text: "Chưa có." }));
+  });
+  $("resp").replaceChildren(...rows);
+  const rel = relCum[week], total = rel[0] + rel[1] + rel[2];
+  const equal = week ? baseCum[week] / week : 0, base = [(1 - equal) / 2, equal, (1 - equal) / 2];
+  $("relwho").replaceChildren(el("table", {}, el("tr", {}, el("th", { text: "Người được rủ có vai trò" }), el("th", { text: "Số lời mời" }), el("th", { text: "Tỷ lệ" }), el("th", { text: "Nếu chọn không nhìn vai trò" })),
+    ...["Thấp hơn mình", "Ngang (±1)", "Cao hơn mình"].map((name, k) => el("tr", {}, el("td", { text: name }), el("td", { text: rel[k] }), el("td", { text: total ? pct(rel[k] / total) : "–" }), el("td", { text: week ? pct(base[k]) : "–" })))));
+}
+onWeek.push(renderResp);
+
+/* ---------- ô số ---------- */
+function renderTiles() {
+  const win = 20, from = Math.max(0, week - win), avg = key => {
+    const v = S[key].slice(from, week).filter(x => x !== null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const tiles = [
+    ["Làm thật", pct(avg("honest_rate")), "trong các dự án"],
+    ["Lượt đi phá", pct(avg("share_sabotage")), "trên tổng số hành động"],
+    ["Tha thứ", pct(avg("forgive_rate")), "hợp tác với người từng chơi xấu"],
+    ["Dự án mỗi tuần", num(avg("projects"), 0), `tối đa ${Math.floor(N / 2)}`],
+    ["Chênh lệch tiền (Gini)", num(avg("gini"), 2), "0 đều · 1 rất chênh"],
+  ];
+  $("tiles").replaceChildren(...tiles.map(([l, v, h]) => el("div", { class: "tile" }, el("div", { class: "l", text: l }), el("div", { class: "v", text: week ? v : "–" }), el("div", { class: "h", text: h + (week ? ` · tuần ${from + 1}–${week}` : "") }))));
+}
+onWeek.push(renderTiles);
+
+/* ---------- tab Cá nhân ---------- */
+let picked = null, sortKey = 0, sortDir = 1, memCache = { t: -1, mem: null };
+function memoryAt(t) {
+  if (memCache.t === t) return memCache.mem;
+  let mem, from;
+  if (memCache.t >= 0 && memCache.t < t) { mem = memCache.mem; from = memCache.t + 1; }
+  else { mem = Array.from({ length: N }, () => new Map()); from = 1; }
+  for (let w = from; w <= t; w++) {
+    for (const e of events[w]) if (e.type === "gossip") e.hearers.forEach(h => mem[h].set(e.a, BAD));
+    for (const e of events[w]) {
+      if (e.type === "help") mem[e.b].set(e.a, NICE);
+      else if (e.type === "sabotage" && e.detected) mem[e.b].set(e.a, BAD);
+      else if (e.type === "project") { mem[e.a].set(e.b, e.move_b === HONEST ? NICE : BAD); mem[e.b].set(e.a, e.move_a === HONEST ? NICE : BAD); }
+    }
+  }
+  memCache = { t, mem };
+  return mem;
+}
+const PEOPLE_COLS = ["Người", "Mục tiêu", "Năng lực", "Giao tiếp", "Vai trò", "Tiền", "Được nhớ là tử tế", "Được nhớ là chơi xấu"];
+$("f-goal").append(el("option", { value: "", text: "Tất cả" }), ...D.goalNames.map((g, i) => el("option", { value: i, text: g })));
+function renderPeople() {
+  const mem = memoryAt(week), nice = new Array(N).fill(0), bad = new Array(N).fill(0);
+  mem.forEach(m => m.forEach((v, about) => { (v === NICE ? nice : bad)[about]++; }));
+  const goal = $("f-goal").value, id = $("f-id").value;
+  const rows = [];
+  for (let i = 0; i < N; i++) {
+    if (goal !== "" && D.goals[i] !== +goal) continue;
+    if (id !== "" && i !== +id) continue;
+    rows.push([i, D.goals[i], attrOf(week, i, 0), attrOf(week, i, 1), attrOf(week, i, 2), moneyOf(week, i), nice[i], bad[i]]);
+  }
+  rows.sort((a, b) => sortDir * (a[sortKey] - b[sortKey]) || a[0] - b[0]);
+  $("people").replaceChildren(
+    el("tr", {}, ...PEOPLE_COLS.map((name, k) => el("th", { class: "sort" + (k === 1 ? " text" : ""), text: name + (k === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : ""), onclick: () => { sortDir = k === sortKey ? -sortDir : (k < 2 ? 1 : -1); sortKey = k; renderPeople(); } }))),
+    ...rows.map(r => el("tr", { class: "pick" + (r[0] === picked ? " picked" : ""), tabindex: 0, onclick: () => pick(r[0]), onkeydown: ev => { if (ev.key === "Enter") pick(r[0]); } },
+      ...r.map((v, k) => el("td", { class: k === 1 ? "text" : "", text: k === 0 ? "#" + v : k === 1 ? D.goalNames[v] : k === 5 ? v.toFixed(1) : v })))));
+}
+function person(i) { return el("a", { class: "person", text: "#" + i, onclick: () => { showTab("people"); pick(i); } }); }
+function pick(i) { picked = i; renderPeople(); renderDetail(); $("detail").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+let detailCharts = [];
+function renderDetail() {
+  if (picked === null) return;
+  const i = picked, xs = Array.from({ length: T + 1 }, (_, t) => t);
+  const stat = ["Năng lực", "Giao tiếp", "Vai trò"].map((name, k) => ({ name, color: COL[k], values: xs.map(t => attrOf(t, i, k)) }));
+  const cash = [{ name: "Tiền", color: COL[0], values: xs.map(t => moneyOf(t, i)) }];
+  const good = new Map(), bad = new Map(), add = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  for (let t = 1; t <= week; t++) for (const e of events[t]) {
+    if (e.type === "help" && e.b === i) add(good, e.a);
+    else if (e.type === "sabotage" && e.b === i) add(bad, e.a);
+    else if (e.type === "project" && (e.a === i || e.b === i)) {
+      const [other, move] = e.a === i ? [e.b, e.move_b] : [e.a, e.move_a];
+      add(move === HONEST ? good : bad, other);
+    }
+  }
+  const top = (map, title) => {
+    const list = [...map].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 8);
+    return el("div", { class: "card" }, el("h3", { text: title }),
+      list.length ? el("table", {}, el("tr", {}, el("th", { text: "Người" }), el("th", { text: "Số lần" })), ...list.map(([who, c]) => el("tr", {}, el("td", {}, person(who)), el("td", { text: c })))) : el("p", { class: "sub", text: "Chưa có." }));
+  };
+  const own = [...memoryAt(week)[i].values()], mine = own.filter(v => v === NICE).length;
+  const h1 = el("div", { class: "chart" }), h2 = el("div", { class: "chart" });
+  $("detail").replaceChildren(
+    el("h2", { text: `Người #${i} — mục tiêu: ${D.goalNames[D.goals[i]]}` }),
+    el("p", { class: "sub", text: `Đến tuần ${week}: người này đang nhớ ${mine} người là tử tế, ${own.length - mine} người là chơi xấu, ${N - 1 - own.length} người chưa biết.` }),
+    el("div", { class: "grid2" },
+      el("div", { class: "card" }, el("h3", { text: "Chỉ số theo tuần" }), legend(stat), h1),
+      el("div", { class: "card" }, el("h3", { text: "Tiền theo tuần" }), h2),
+      top(good, "Bạn: đối xử tốt với người này nhiều nhất"),
+      top(bad, "Thù: gian hoặc phá người này nhiều nhất (kể cả lần không bị phát hiện)")));
+  detailCharts = [lineChart(h1, stat, { xs, min: 0, max: 10, fmt: v => num(v, 0) }), lineChart(h2, cash, { xs, fmt: v => num(v, 0) })];
+}
+["f-goal", "f-id"].forEach(id => $(id).addEventListener("input", renderPeople));
+redrawOnResize.push(["people", () => detailCharts.forEach(c => c.draw())]);
+
+/* ---------- tab Quan hệ ---------- */
+function renderNet() {
+  const kind = $("n-kind").value, win = $("n-window").value;
+  const top = Math.max(1, +$("n-top").value || 120);
+  const from = win === "all" ? 1 : Math.max(1, week - +win + 1);
+  const edges = new Map();
+  for (let t = from; t <= week; t++) for (const e of events[t]) {
+    let key = null;
+    if (kind === "coop" && e.type === "project" && e.move_a === HONEST && e.move_b === HONEST) key = Math.min(e.a, e.b) * N + Math.max(e.a, e.b);
+    if (kind === "sab" && e.type === "sabotage") key = e.a * N + e.b;
+    if (key !== null) edges.set(key, (edges.get(key) || 0) + 1);
+  }
+  const list = [...edges].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const shown = list.slice(0, top), max = shown.length ? shown[0][1] : 1;
+  const host = $("net"), W = host.clientWidth || 800, H = Math.min(640, Math.max(360, W * 0.65));
+  const at = i => [12 + D.layout[i][0] * (W - 24), 12 + D.layout[i][1] * (H - 24)];
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Đồ thị quan hệ" });
+  const defs = svg("defs"), marker = svg("marker", { id: "arrow", viewBox: "0 0 8 8", refX: 13, refY: 4, markerWidth: 8, markerHeight: 8, markerUnits: "userSpaceOnUse", orient: "auto" });
+  marker.append(svg("path", { d: "M0 0L8 4L0 8z", fill: css("--ink2") }));
+  defs.append(marker); root.append(defs);
+  shown.forEach(([key, c]) => {
+    const a = Math.floor(key / N), b = key % N, [x1, y1] = at(a), [x2, y2] = at(b);
+    const line = svg("line", { x1, y1, x2, y2, stroke: css("--ink2"), "stroke-width": 1 + 2 * c / max, opacity: .2 + .55 * c / max });
+    if (kind === "sab") line.setAttribute("marker-end", "url(#arrow)");
+    root.append(line);
+  });
+  for (let i = 0; i < N; i++) {
+    const [cx, cy] = at(i);
+    const dot = svg("circle", { cx, cy, r: 4 + attrOf(week, i, 2) * 0.45, fill: COL[D.goals[i]], stroke: css("--surface"), "stroke-width": 2 });
+    dot.style.cursor = "pointer";
+    dot.addEventListener("pointermove", ev => showTip(ev.clientX, ev.clientY, `Người #${i}`, [
+      { value: D.goalNames[D.goals[i]], name: "mục tiêu" }, { value: attrOf(week, i, 2), name: "vai trò" }, { value: moneyOf(week, i).toFixed(1), name: "tiền" }]));
+    dot.addEventListener("pointerleave", hideTip);
+    dot.addEventListener("click", () => { hideTip(); showTab("people"); pick(i); });
+    root.append(dot);
+  }
+  host.replaceChildren(root);
+  $("net-legend").replaceChildren(...legend(D.goalNames.map((g, k) => ({ name: "Mục tiêu " + g, color: COL[k] })), true).childNodes,
+    el("span", { text: `${shown.length}/${list.length} cặp · tuần ${from}–${week}` }));
+  const head = kind === "coop" ? ["Người", "Người", "Số dự án cùng làm thật"] : ["Kẻ phá", "Nạn nhân", "Số lần"];
+  $("net-top").replaceChildren(el("table", {}, el("tr", {}, ...head.map(h => el("th", { text: h }))),
+    ...list.slice(0, 10).map(([key, c]) => el("tr", {}, el("td", {}, person(Math.floor(key / N))), el("td", {}, person(key % N)), el("td", { text: c })))));
+}
+["n-kind", "n-window", "n-top"].forEach(id => $(id).addEventListener("change", renderNet));
+redrawOnResize.push(["network", renderNet]);
+
+/* ---------- tab Nhật ký ---------- */
+const GROUPS = [["Tự rèn", ["train"], true], ["Giúp", ["help"], true], ["Dự án chung", ["project"], true], ["Lời mời không thành", ["refused", "busy"], true],
+  ["Phá hoại", ["sabotage"], true], ["Tin đồn", ["gossip"], true], ["Đánh đổi thế mạnh", ["tradeoff"], true], ["Đổi ghế quyền lực", ["role_comp", "role_share"], false]];
+const boxes = GROUPS.map(([name, types, on]) => {
+  const box = el("input", { type: "checkbox" }); box.checked = on;
+  box.addEventListener("change", renderLog);
+  $("log-filters").append(el("label", {}, box, " " + name));
+  return [box, types];
+});
+const logWho = el("input", { type: "number", min: 0, style: "width:6em" });
+logWho.addEventListener("input", renderLog);
+$("log-filters").append(el("label", {}, "Chỉ người số ", logWho));
+function renderLog() {
+  const types = new Set(boxes.filter(([b]) => b.checked).flatMap(([, t]) => t));
+  const who = logWho.value === "" ? null : +logWho.value;
+  const list = events[week].filter(e => types.has(e.type) && (who === null || e.a === who || e.b === who || (e.hearers || []).includes(who)));
+  $("log-title").textContent = week ? `Tuần ${week}: ${list.length} sự kiện` : "Tuần 0: trận chưa bắt đầu";
+  $("log").replaceChildren(...list.map(e => el("li", { text: sentence(e) })));
+}
+
+/* ---------- độ vững ---------- */
+function renderRobust() {
+  const box = $("tab-robust"), R = D.robustness;
+  if (!R) { box.append(el("div", { class: "card" }, el("p", { text: "Báo cáo này không kèm phần kiểm độ vững. Xuất lại với tuỳ chọn --sweep để có." }))); return; }
+  const head = el("tr", {}, el("th", { class: "text", text: "Kết luận" }), el("th", { class: "text", text: "Đánh giá" }),
+    ...R.variants.map(v => el("th", { text: v })), el("th", { text: "Trận chọn bừa cũng đạt" }));
+  const body = R.conclusions.map(c => el("tr", {}, el("td", { class: "text", text: c.text }),
+    el("td", { class: "text " + (c.verdict === "Đứng vững" ? "yes" : c.verdict === "Không đúng" ? "no" : ""), text: (c.verdict === "Đứng vững" ? "✓ " : c.verdict === "Không đúng" ? "✗ " : "≈ ") + c.verdict }),
+    ...c.cells.map(x => el("td", { text: `${x.held}/${x.of}` })),
+    el("td", { text: c.random ? `${c.random.held}/${c.random.of}` : "(so trực tiếp)" })));
+  box.append(el("div", { class: "card" }, el("h3", { text: "Kết luận nào còn đứng vững khi đổi giả định và đổi seed?" }),
+    el("p", { class: "sub", text: `Mỗi ô là số trận (seed ${R.seeds[0]}–${R.seeds[R.seeds.length - 1]}) mà câu kết luận đúng. "Đứng vững": đúng ở ≥80% tổng số trận và không biến thể nào dưới 60%. "Không đúng": đúng ở ≤20%. Nếu cột cuối cũng gần như luôn đạt thì câu đó không nói gì về việc học. ${R.seeds.length} seed là ít, chỉ nên coi là gợi ý.` }),
+    el("div", { class: "scroll", style: "max-height:none" }, el("table", {}, head, ...body))));
+  const names = Object.keys(R.metrics);
+  const cell = (key, m) => {
+    if (!m) return "–";
+    const f = key.startsWith("gini") ? v => v.toFixed(2) : pct;
+    return `${f(m.mean)} (${f(m.min)}–${f(m.max)})`;
+  };
+  box.append(el("div", { class: "card" }, el("h3", { text: "Số đo ở nửa sau trận: trung bình (nhỏ nhất – lớn nhất)" }),
+    el("div", { class: "scroll", style: "max-height:none" }, el("table", {}, el("tr", {}, el("th", { class: "text", text: "Số đo" }), ...names.map(n => el("th", { text: n }))),
+      ...Object.entries(D.metricLabels).map(([key, label]) => el("tr", {}, el("td", { class: "text", text: label }), ...names.map(n => el("td", { text: cell(key, R.metrics[n][key]) }))))))));
+}
+
+/* ---------- giải thích ---------- */
+function renderHelp() {
+  const list = items => el("ul", {}, ...items.map(t => el("li", { text: t })));
+  $("tab-help").append(
+    el("div", { class: "card" }, el("h3", { text: "Luật chơi tóm tắt" }), list([
+      "Mỗi người có năng lực, giao tiếp, vai trò (0–10); không ai được cao (≥7) cả ba. Cộng điểm làm cả ba cao thì một thuộc tính khác bị hạ xuống 6.",
+      "Mỗi tuần mỗi người chọn đúng một việc: Tự rèn (tốn phí), Giúp (miễn phí), Rủ làm chung, hoặc Phá (tốn phí). Mọi người chọn cùng lúc.",
+      "Dự án chung: mỗi bên chọn làm thật (bỏ công) hoặc gian (không bỏ gì), không thấy lựa chọn của nhau. Quỹ sinh lời rồi chia theo vai trò. Người được rủ còn có thể từ chối.",
+      "Mỗi người nhớ người khác là Chưa biết, Tử tế hoặc Chơi xấu theo sự việc gần nhất. Chuyện xấu có thể lan thành tin đồn.",
+      "Không ai được gán tính cách. Ai cũng bắt đầu từ số 0 và tự học việc gì đem lại nhiều thứ mình muốn (Tiền, Thăng chức hoặc Chỉ số).",
+    ])),
+    el("div", { class: "card" }, el("h3", { text: "Giới hạn của kết luận" }), list([
+      "Đây là mô phỏng theo luật tự đặt, không phải bằng chứng về con người thật.",
+      "Ngoài ba thuộc tính, ràng buộc và mục tiêu riêng, mọi con số và cơ chế là mặc định do trợ lý đề xuất, chưa được người dùng duyệt.",
+      "Giúp là việc duy nhất vừa miễn phí vừa không rủi ro, nên nó kiêm luôn vai trò 'không làm gì'. Vì giúp dễ thành công, năng lực và giao tiếp của gần như cả công ty tiến đến 10, và ràng buộc 'không cao cả ba' ép vai trò xuống còn khoảng 6 trở xuống.",
+      "Cách học rất đơn giản (bảng giá trị, nhìn 10 tuần về sau) và chỉ nhớ sự việc gần nhất. Không thấy một hành vi xuất hiện không có nghĩa là nó không thể xuất hiện với cách học khác.",
+      "Mức thử ngẫu nhiên giảm dần trong trận, nên một phần thay đổi theo thời gian là do bớt thử, không phải do 'đổi tính'.",
+    ])),
+    el("div", { class: "card" }, el("h3", { text: "Tham số của trận này" }), el("div", { class: "scroll" }, el("table", {},
+      el("tr", {}, el("th", { class: "text", text: "Ý nghĩa" }), el("th", { class: "text", text: "Tên" }), el("th", { text: "Giá trị" })),
+      ...Object.entries(D.config).map(([k, v]) => el("tr", {}, el("td", { class: "text", text: D.labels[k] || k }), el("td", { class: "text", text: k }), el("td", { text: String(v) })))))));
+}
+
+/* ---------- khung ---------- */
+const TABS = [["trend", "Diễn biến"], ["people", "Cá nhân"], ["network", "Quan hệ"], ["log", "Nhật ký tuần"], ["robust", "Độ vững"], ["help", "Giải thích"]];
+let tab = "trend";
+function showTab(name) {
+  tab = name;
+  TABS.forEach(([id]) => $("tab-" + id).classList.toggle("hidden", id !== name));
+  [...$("tabs").children].forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  redrawOnResize.filter(([id]) => id === name).forEach(([, f]) => f());
+  renderActive();
+}
+function renderActive() {
+  if (tab === "people") { renderPeople(); renderDetail(); }
+  if (tab === "network") renderNet();
+  if (tab === "log") renderLog();
+}
+TABS.forEach(([id, name]) => $("tabs").append(el("button", { role: "tab", text: name, "data-tab": id, onclick: () => showTab(id) })));
+
+function setWeek(t) {
+  week = Math.max(0, Math.min(T, Math.round(t)));
+  $("week").value = week;
+  $("weeklabel").textContent = `Tuần ${week} / ${T}`;
+  onWeek.forEach(f => f());
+  renderActive();
+}
+let timer = null;
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "▶"; }
+$("play").addEventListener("click", () => {
+  if (timer) return stop();
+  if (week >= T) setWeek(0);
+  $("play").textContent = "⏸";
+  timer = setInterval(() => { setWeek(week + +$("speed").value); if (week >= T) stop(); }, 250);
+});
+$("prev").addEventListener("click", () => { stop(); setWeek(week - 1); });
+$("next").addEventListener("click", () => { stop(); setWeek(week + 1); });
+$("week").max = T;
+$("week").addEventListener("input", ev => setWeek(+ev.target.value));
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => redrawOnResize.filter(([id]) => id === tab).forEach(([, f]) => f()), 150); });
+
+/* ---------- đầu trang ---------- */
+$("subtitle").textContent = `Seed ${D.seed} · ${N} người · ${T} tuần (1 lượt = 1 tuần). Kéo thanh tua để xem từng tuần.`;
+const passed = D.checks.filter(c => c.ok).length;
+$("checks").append(el("summary", { text: `${passed === D.checks.length ? "✓" : "✗"} Kiểm tra trước trận: ${passed}/${D.checks.length} mục đạt (bấm để xem)` }),
+  el("ul", {}, ...D.checks.map(c => el("li", { text: `${c.ok ? "✓" : "✗"} ${c.n}. ${c.name}: ${c.detail}` }))));
+(function quick() {
+  const m = D.summary, first = S.share_sabotage.slice(0, 20), firstSab = first.reduce((a, b) => a + b, 0) / first.length;
+  const lines = [
+    `Nửa sau trận, ${pct(m.honest_rate)} lượt tham gia dự án là làm thật.`,
+    `Lượt đi phá: ${pct(firstSab)} trong 20 tuần đầu, còn ${pct(m.share_sabotage)} ở nửa sau.`,
+    `Được người từng tử tế rủ, ${pct(m.honest_to_nice)} đáp bằng làm thật; được người từng chơi xấu rủ, con số là ${pct(m.honest_to_bad)}.`,
+    `Chênh lệch tiền (Gini): ${num(m.gini_early, 2)} đầu trận, ${num(m.gini, 2)} cuối trận.`,
+  ];
+  $("quick").append(el("h3", { text: "Đọc nhanh trận này" }), el("ul", {}, ...lines.map(t => el("li", { text: t }))),
+    el("p", { class: "sub", text: D.robustness ? "Đây chỉ là một trận. Xem tab Độ vững trước khi tin vào điều gì." : "Đây chỉ là một trận với một bộ tham số, chưa phải kết luận." }));
+})();
+
+renderRobust();
+renderHelp();
+showTab("trend");
+setWeek(T);
+</script>
+</body>
+</html>

@@ -105,3 +105,12 @@ def test_free_help_still_allowed_when_in_debt():
     broke = [Agent(i, [i, 3, 0], -5.0, 0) for i in range(6)]
     record = Match(cfg, 5, agents=broke).step()
     assert [e for e in record.events if e["type"] == "help"]
+
+
+def test_rest_only_offered_when_enabled():
+    def kinds(allow_rest):
+        cfg = Config(n_agents=30, n_turns=20, allow_rest=allow_rest, eps_start=1.0, eps_end=1.0)
+        return [e["type"] for r in Match(cfg, 3).run().history for e in r.events]
+
+    assert "rest" not in kinds(False)
+    assert "rest" in kinds(True)

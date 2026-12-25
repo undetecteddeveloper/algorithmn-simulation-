@@ -27,6 +27,7 @@ TEMPLATE = Path(__file__).with_name("report_template.html")
 # Thứ tự trường của từng loại sự kiện khi nén vào báo cáo.
 _INVITE_FIELDS = ["a", "b", "mem_a", "mem_b", "rel"]
 EVENT_FIELDS = {
+    "rest": ["a"],
     "train": ["a", "attr", "ok"],
     "help": ["a", "b", "attr", "ok"],
     "sabotage": ["a", "b", "attr", "ok", "detected"],
@@ -41,7 +42,7 @@ EVENT_FIELDS = {
 EVENT_TYPES = list(EVENT_FIELDS)
 
 SERIES_KEYS = [
-    "share_help", "share_invite", "share_sabotage", "share_train", "honest_rate",
+    "share_help", "share_invite", "share_sabotage", "share_train", "share_rest", "honest_rate",
     "projects", "sabotage", "sabotage_ok", "sabotage_detected", "forgive", "forgive_rate",
     "gini", "money_mean", "skill_mean", "comm_mean", "role_mean",
 ] + [f"goal{g}_{f}" for g in range(3) for f in ("money", "role", "total")]
@@ -86,23 +87,37 @@ def _series(match: Match) -> dict:
     return {k: [None if r[k] is None else round(r[k], 4) for r in rows] for k in SERIES_KEYS}
 
 
-def comparison(match: Match, other: Match, robustness: dict | None = None) -> dict:
-    """Trận đối chứng (cùng seed, khác vài tham số) để đặt cạnh trận chính."""
-    mine, theirs = match.cfg.to_dict(), other.cfg.to_dict()
-    changed = [k for k in mine if mine[k] != theirs[k]]
-    def name(values: dict) -> str:
-        if changed == ["help_cost"]:
-            fee = values["help_cost"]
-            return f"Giúp tốn phí {fee:g}" if fee else "Giúp miễn phí"
-        return ", ".join(f"{k} = {values[k]:g}" for k in changed)
+def variant_name(cfg: Config, changed: list[str]) -> str:
+    """Tên dễ đọc của một luật, chỉ nêu những tham số khác nhau giữa các cột."""
+    parts = []
+    for key in changed:
+        value = getattr(cfg, key)
+        if key == "help_cost":
+            parts.append(f"Giúp tốn phí {value:g}" if value else "Giúp miễn phí")
+        elif key == "allow_rest":
+            parts.append("có Nghỉ" if value else "không Nghỉ")
+        else:
+            parts.append(f"{key} = {value}")
+    return ", ".join(parts)
 
+
+def comparison(match: Match, others: list[tuple[Match, dict | None]]) -> dict:
+    """Các trận đối chứng (cùng seed, khác vài tham số) đặt cạnh trận chính."""
+    mine = match.cfg.to_dict()
+    changed = [k for k in mine if any(o.cfg.to_dict()[k] != mine[k] for o, _ in others)]
+    changed.sort(key=lambda k: {"help_cost": 0, "allow_rest": 1}.get(k, 2))
     return {
-        "mine": name(mine),
-        "theirs": name(theirs),
+        "mine": variant_name(match.cfg, changed),
         "changed": [PARAM_LABELS.get(k, k) for k in changed],
-        "series": _series(other),
-        "summary": sweep.summarize(other),
-        "robustness": robustness,
+        "others": [
+            {
+                "name": variant_name(other.cfg, changed),
+                "series": _series(other),
+                "summary": sweep.summarize(other),
+                "robustness": robustness,
+            }
+            for other, robustness in others
+        ],
     }
 
 
@@ -162,8 +177,8 @@ def main(argv=None) -> int:
     parser.add_argument("--people", type=int, help="số người (mặc định 100)")
     parser.add_argument("--turns", type=int, help="số tuần (mặc định 500)")
     parser.add_argument("--set", action="append", default=[], metavar="TÊN=GIÁTRỊ", help="đổi một tham số")
-    parser.add_argument("--compare", action="append", default=[], metavar="TÊN=GIÁTRỊ",
-                        help="chạy thêm một trận đối chứng khác ở tham số này")
+    parser.add_argument("--compare", action="append", default=[], metavar="TÊN=GIÁTRỊ[,TÊN=GIÁTRỊ]",
+                        help="thêm một trận đối chứng; lặp lại tuỳ chọn để thêm nhiều trận (tối đa 3)")
     parser.add_argument("--sweep", action="store_true", help="thêm mục kiểm độ vững qua nhiều seed")
     parser.add_argument("--sweep-seeds", type=int, default=8)
     parser.add_argument("-o", "--out", help="đường dẫn file xuất")
@@ -175,9 +190,10 @@ def main(argv=None) -> int:
     if args.turns is not None:
         changes["n_turns"] = args.turns
     cfg = Config(**changes)
-    other_changes = dict(_parse_override(item) for item in args.compare)
-    other_cfg = cfg.with_(**other_changes) if other_changes else None
-    if other_cfg is not None:
+    other_cfgs = [cfg.with_(**dict(_parse_override(p) for p in item.split(","))) for item in args.compare]
+    if len(other_cfgs) > 3:
+        raise SystemExit("Tối đa 3 trận đối chứng")
+    for other_cfg in other_cfgs:
         if other_cfg == cfg or other_cfg.n_turns != cfg.n_turns:
             raise SystemExit("--compare phải khác trận chính và giữ nguyên số tuần")
         failed = [c for c in preflight(other_cfg) if not c.passed]
@@ -198,24 +214,24 @@ def main(argv=None) -> int:
     started = time.time()
     try:
         match = Match(cfg, args.seed).run()
-        other = Match(other_cfg, args.seed).run() if other_cfg is not None else None
+        others = [Match(c, args.seed).run() for c in other_cfgs]
     except InvariantError as error:
         print(error, file=sys.stderr)
         return 2
     print(f"Đã chạy trận seed {args.seed}: {cfg.n_agents} người x {cfg.n_turns} tuần, {time.time() - started:.1f}s")
 
-    robustness = other_robustness = None
+    robustness = None
+    other_robustness = [None] * len(other_cfgs)
     if args.sweep:
         started = time.time()
         seeds = list(range(args.seed, args.seed + args.sweep_seeds))
         robustness = sweep.robustness(cfg, seeds)
-        if other_cfg is not None:
-            other_robustness = sweep.robustness(other_cfg, seeds)
+        other_robustness = [sweep.robustness(c, seeds) for c in other_cfgs]
         print(f"Đã kiểm độ vững qua {len(seeds)} seed, {time.time() - started:.1f}s")
 
     out = Path(args.out or f"reports/bao_cao_seed{args.seed}.html")
     out.parent.mkdir(parents=True, exist_ok=True)
-    compare = comparison(match, other, other_robustness) if other is not None else None
+    compare = comparison(match, list(zip(others, other_robustness))) if others else None
     out.write_text(render(build_data(match, checks, robustness, compare)), encoding="utf-8")
     print(f"Đã xuất {out} ({out.stat().st_size / 1e6:.1f} MB)")
     return 0

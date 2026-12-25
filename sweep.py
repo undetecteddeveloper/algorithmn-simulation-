@@ -17,6 +17,7 @@ METRIC_LABELS = {
     "share_invite": "Tỷ lệ lượt đi rủ",
     "share_sabotage": "Tỷ lệ lượt đi phá",
     "share_train": "Tỷ lệ lượt tự rèn",
+    "share_rest": "Tỷ lệ lượt nghỉ",
     "forgive_rate": "Tỷ lệ tha thứ",
     "honest_to_nice": "Đáp 'làm thật' với người từng tử tế",
     "honest_to_bad": "Đáp 'làm thật' với người từng chơi xấu",
@@ -40,7 +41,8 @@ def summarize(match: Match) -> dict:
 
     out = {
         key: mean(key)
-        for key in ("honest_rate", "share_help", "share_invite", "share_sabotage", "share_train", "forgive_rate")
+        for key in ("honest_rate", "share_help", "share_invite", "share_sabotage", "share_train",
+                    "share_rest", "forgive_rate")
     }
     table = stats.response_table([match.history[0]] + match.history[1 + len(rows) // 2 :])
     for memory, suffix in ((NICE, "nice"), (BAD, "bad")):

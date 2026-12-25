@@ -16,7 +16,7 @@ from engine import InvariantError, Match
 from preflight import all_passed, preflight
 from text import EVENT_GROUPS, involves, sentence
 
-COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600")
+COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac")
 GRAY = "#a9a9a9"
 
 st.set_page_config(page_title="Công ty giả lập", layout="wide")
@@ -40,7 +40,7 @@ with st.sidebar:
     seed = st.number_input("Seed (số khởi tạo ngẫu nhiên)", 0, 10**9, 42, help="Cùng seed và tham số thì trận diễn ra y hệt.")
     defaults = Config()
     values = {}
-    basic = ("n_agents", "n_turns", "role_zero_sum")
+    basic = ("n_agents", "n_turns", "role_zero_sum", "allow_rest", "help_cost")
     boxes = {True: st, False: st.expander("Tham số nâng cao (mặc định do trợ lý đề xuất)")}
     for field in sorted(fields(Config), key=lambda f: f.name not in basic):
         name = field.name
@@ -251,8 +251,11 @@ with tab_trend:
         smooth = lambda key: stats.rolling([r[key] for r in rows], 10)
         goal_series = lambda f: [(f"Mục tiêu {GOAL_NAMES[g]}", smooth(f"goal{g}_{f}")) for g in range(3)]
         st.caption("Các đường là trung bình 10 tuần gần nhất. Vạch dọc là tuần đang tua.")
+        actions = [("Giúp", "share_help"), ("Rủ làm chung", "share_invite"), ("Phá", "share_sabotage"), ("Tự rèn", "share_train")]
+        if match.cfg.allow_rest:
+            actions.append(("Nghỉ", "share_rest"))
         charts = [
-            ("Mọi người dùng lượt làm gì", [(n, smooth(k)) for n, k in (("Giúp", "share_help"), ("Rủ làm chung", "share_invite"), ("Phá", "share_sabotage"), ("Tự rèn", "share_train"))], True),
+            ("Mọi người dùng lượt làm gì", [(n, smooth(k)) for n, k in actions], True),
             ("Tỷ lệ làm thật trong dự án", [("Làm thật", smooth("honest_rate"))], True),
             ("Phá hoại (số vụ mỗi tuần)", [("Ra tay", smooth("sabotage")), ("Thành công", smooth("sabotage_ok")), ("Bị phát hiện", smooth("sabotage_detected"))], False),
             ("Tha thứ", [("Tỷ lệ tha thứ", smooth("forgive_rate"))], True),
@@ -324,7 +327,7 @@ with tab_network:
 
 with tab_compare:
     st.write("Chạy nhiều trận với nhiều seed để xem kết luận có còn đúng không. Mỗi trận cỡ 100 người x 500 tuần mất vài giây.")
-    labels = {PARAM_LABELS[n]: n for n in Config.field_names() if n not in ("n_agents", "role_zero_sum")}
+    labels = {PARAM_LABELS[n]: n for n in Config.field_names() if n not in ("n_agents", "role_zero_sum", "allow_rest")}
     a, b, c = st.columns([2, 2, 1])
     label = a.selectbox("Quét tham số", list(labels), index=list(labels.values()).index("noise"))
     name = labels[label]

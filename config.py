@@ -34,6 +34,8 @@ class Config:
     high: int = 7
     money_start: float = 10.0
     role_zero_sum: bool = True
+    # Cho phép NGHỈ: không tốn gì, không tác động ai (False là luật ban đầu)
+    allow_rest: bool = False
     salary_per_role: float = 0.2
     # RÈN
     train_cost: float = 1.0
@@ -99,6 +101,7 @@ PARAM_LABELS = {
     "high": "Từ bao nhiêu điểm thì tính là 'cao'",
     "money_start": "Tiền ban đầu",
     "role_zero_sum": "Tổng điểm vai trò cố định (ghế quyền lực có hạn)",
+    "allow_rest": "Cho phép Nghỉ (không làm gì, không tốn gì)",
     "salary_per_role": "Lương mỗi tuần trên 1 điểm vai trò",
     "train_cost": "Phí tự rèn",
     "train_prob": "Xác suất tự rèn thành công",

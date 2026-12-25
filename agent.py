@@ -11,10 +11,11 @@ from config import COMM, ROLE, SKILL
 
 # Bảng hành động chủ động: GIÚP/RỦ/PHÁ x 9 ngữ cảnh, sau đó RÈN x 3 thuộc tính.
 N_CONTEXTS = 9
-HELP, INVITE, SABOTAGE, TRAIN = 0, 1, 2, 3
-ACTION_NAMES = ("Giúp", "Rủ làm chung", "Phá", "Tự rèn")
+HELP, INVITE, SABOTAGE, TRAIN, REST = 0, 1, 2, 3, 4
+ACTION_NAMES = ("Giúp", "Rủ làm chung", "Phá", "Tự rèn", "Nghỉ")
 TRAIN_OFFSET = 3 * N_CONTEXTS
-N_ACTION_KEYS = TRAIN_OFFSET + 3
+REST_KEY = TRAIN_OFFSET + 3  # Nghỉ không gắn với ai nên không có ngữ cảnh
+N_ACTION_KEYS = REST_KEY + 1
 N_RESPONSES = 3  # từ chối, làm thật, gian
 N_MOVES = 2  # làm thật, gian
 

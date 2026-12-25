@@ -13,6 +13,8 @@ from agent import (
     HELP,
     INVITE,
     N_CONTEXTS,
+    REST,
+    REST_KEY,
     SABOTAGE,
     TRAIN,
     TRAIN_OFFSET,
@@ -33,7 +35,7 @@ class InvariantError(RuntimeError):
 
 @dataclass
 class Action:
-    kind: int  # HELP / INVITE / SABOTAGE / TRAIN
+    kind: int  # HELP / INVITE / SABOTAGE / TRAIN / REST
     target: int | None = None
     attr: int | None = None
     context: int = 0
@@ -93,8 +95,13 @@ class LearningPolicy:
         if me.money >= cfg.train_cost:
             options.extend(TRAIN_OFFSET + x for x in range(3) if me.attrs[x] < cfg.attr_max)
 
+        if cfg.allow_rest:
+            options.append(REST_KEY)
+
         key = select(me.q_act, options, eps, rng)
         self.decisions[i].append((me.q_act, key))
+        if key == REST_KEY:
+            return Action(REST, key=key)
         if key >= TRAIN_OFFSET:
             return Action(TRAIN, attr=key - TRAIN_OFFSET, key=key)
         kind, ctx = divmod(key, N_CONTEXTS)
@@ -180,6 +187,9 @@ class Match:
         for i in order:
             act = actions[i]
             actor = agents[i]
+            if act.kind == REST:
+                world.emit("rest", a=i)
+                continue
             if act.kind == TRAIN:
                 rules.do_train(world, actor, act.attr)
                 continue

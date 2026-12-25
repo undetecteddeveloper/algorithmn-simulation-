@@ -32,7 +32,7 @@ File nằm ở `reports/bao_cao_seed42.html`. Trong đó có biểu đồ, thanh
 | `--people 60 --turns 300` | đổi quy mô |
 | `--set noise=0.1` | đổi một tham số bất kỳ trong `config.py` (lặp lại được) |
 | `-o ten_file.html` | đổi nơi lưu |
-| `--compare help_cost=0` | chạy thêm trận đối chứng cùng seed, thêm tab "So sánh" |
+| `--compare help_cost=0` | thêm trận đối chứng cùng seed và tab "So sánh"; lặp lại được, tối đa 3 |
 
 So hai luật "Giúp tốn phí" và "Giúp miễn phí" trong một file:
 
@@ -64,6 +64,12 @@ python sweep.py --seeds 8
 nút Bắt đầu và lệnh xuất báo cáo dừng lại. Trong trận, sau mỗi lượt có kiểm bất biến; vi phạm thì
 dừng và ghi seed, số lượt.
 
+So bốn tổ hợp (Giúp miễn phí hay tốn phí, có hay không có Nghỉ), mất khoảng 4 phút trên máy 4 nhân:
+
+```bash
+python report.py --seed 42 --set allow_rest=true --compare allow_rest=false --compare help_cost=1 --compare help_cost=1,allow_rest=false --sweep -o reports/so_sanh_nghi_seed42.html
+```
+
 ## Cấu trúc
 
 | File | Nội dung |
@@ -87,6 +93,7 @@ mạnh có đánh đổi, mỗi người một mục tiêu, có phá hoại và 
 - 100 người, 500 lượt, 1 lượt = 1 tuần; chỉ số 0..10, "cao" là từ 7; tiền đầu 10, được âm.
 - Tự học từ số 0 (bạn mới chỉ trả lời về chỉ số ban đầu).
 - Tổng điểm vai trò cả công ty không đổi (`role_zero_sum`).
+- Không có hành động "nghỉ" (`allow_rest = false`).
 - Lương `0.2 × vai trò`; tự rèn phí 1, thành công 30%; giúp miễn phí (`help_cost = 0`), thành công
   `30% + 5% × giao tiếp`.
 - Phá: phí 1, thành công 50%, bị phát hiện `10% + 6% × giao tiếp nạn nhân`.
@@ -146,13 +153,30 @@ nên sự sụp đổ đến từ việc học, không phải từ bản thân k
 nhóm Chỉ số có tổng chỉ số cao nhất (63/64 trận), nhóm Tiền lại gần như không bao giờ giàu nhất
 (3/64). Thử phí 0.5 và 2 cho cùng hướng.
 
+## Thử nghiệm: thêm hành động Nghỉ (8 seed, 42–49)
+
+Nghỉ không tốn gì và không tác động ai. Mặc định của chương trình **vẫn là không có**.
+
+| Số đo (nửa sau trận) | Giúp miễn phí | + Nghỉ | Giúp phí 1 | + Nghỉ |
+|---|---|---|---|---|
+| Lượt nghỉ | – | 10% | – | 6% |
+| Lượt đi giúp | 32% | 28% | 12% | 11% |
+| Lượt đi phá | 17% | 14% | 31% | 29% |
+| Tỷ lệ làm thật | 45% | 45% | 41% | 41% |
+| Năng lực trung bình cuối trận | 9.8 | 9.8 | 1.1 | 1.6 |
+| Giao tiếp trung bình cuối trận | 9.8 | 9.8 | 1.5 | 2.0 |
+
+Nghỉ được dùng ít và hầu như không đổi bức tranh: phá giảm vài điểm phần trăm, còn cảnh 10/10 (khi
+giúp miễn phí), sự sụp đổ chỉ số (khi giúp tốn phí) và việc thiếu "có qua có lại" đều còn nguyên.
+Phí giúp mới là thứ quyết định chỉ số đi lên hay đi xuống.
+
 ## Giới hạn của kết luận
 
 - Đây là mô phỏng theo luật tự đặt, không phải bằng chứng về con người thật.
 - Với mặc định, **Giúp** vừa miễn phí vừa không rủi ro, nên nó kiêm luôn vai trò "không làm gì". Vì giúp dễ
   thành công, năng lực và giao tiếp của gần như cả công ty tiến đến 10/10; ràng buộc "không cao cả
-  ba" khi đó ép vai trò xuống quanh 5–6. Cho giúp tốn phí không giải quyết được (xem thử nghiệm ở
-  trên); chưa thử hướng thêm hành động "nghỉ".
+  ba" khi đó ép vai trò xuống quanh 5–6. Cho giúp tốn phí hay thêm hành động "nghỉ" đều không giải
+  quyết được (xem hai thử nghiệm ở trên).
 - Trong một dự án đơn lẻ, gian lời hơn làm thật trừ khi phần chia theo vai trò của mình rất lớn.
   Muốn có qua có lại thì phải gặp lại nhau, mà 100 người ghép cặp rộng và cách học chỉ nhìn 10 tuần
   nên lợi ích đó yếu.

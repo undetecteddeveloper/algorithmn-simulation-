@@ -32,7 +32,9 @@ def turn_counts(events: list) -> dict:
     c = Counter()
     for e in events:
         kind = e["type"]
-        if kind == "train":
+        if kind == "rest":
+            c["rest"] += 1
+        elif kind == "train":
             c["train"] += 1
         elif kind == "help":
             c["help"] += 1
@@ -73,13 +75,14 @@ def _ratio(top: float, bottom: float) -> float | None:
 def turn_stats(record, goals: list[int]) -> dict:
     c = turn_counts(record.events)
     n = len(record.attrs)
-    actions = c["help"] + c["invite"] + c["sabotage"] + c["train"]
+    actions = c["help"] + c["invite"] + c["sabotage"] + c["train"] + c["rest"]
     row = {
         "turn": record.turn,
         "share_help": _ratio(c["help"], actions),
         "share_invite": _ratio(c["invite"], actions),
         "share_sabotage": _ratio(c["sabotage"], actions),
         "share_train": _ratio(c["train"], actions),
+        "share_rest": _ratio(c["rest"], actions),
         "honest_rate": _ratio(c["honest"], 2 * c["project"]),
         "projects": c["project"],
         "refused": c["refused"],

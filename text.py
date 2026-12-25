@@ -5,6 +5,7 @@ from __future__ import annotations
 from config import ATTR_NAMES, HONEST
 
 EVENT_GROUPS = {
+    "Nghỉ": ("rest",),
     "Tự rèn": ("train",),
     "Giúp": ("help",),
     "Dự án chung": ("project",),
@@ -30,6 +31,8 @@ def sentence(e: dict) -> str:
     a = f"#{e['a']}"
     b = f"#{e['b']}" if "b" in e else ""
     attr = ATTR_NAMES[e["attr"]] if e.get("attr") is not None else ""
+    if kind == "rest":
+        return f"{a} nghỉ, không làm gì."
     if kind == "train":
         return f"{a} tự rèn {attr} và tăng 1 điểm." if e["ok"] else f"{a} tự rèn {attr} nhưng chưa tiến bộ."
     if kind == "help":

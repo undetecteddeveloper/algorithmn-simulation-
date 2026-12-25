@@ -9,7 +9,7 @@ import random
 from dataclasses import dataclass
 
 import rules
-from agent import HELP, INVITE, SABOTAGE, TRAIN, Agent, Learner, select
+from agent import HELP, INVITE, REST, SABOTAGE, TRAIN, Agent, Learner, select
 from config import BAD, CHEAT, HONEST, NICE, REFUSE, ROLE, SKILL, Config
 from engine import Action, Match
 
@@ -155,7 +155,14 @@ def check_solo_actions(cfg: Config) -> str:
             _expect(victim.skill == 5 - int(success), "PHÁ: điểm sai")
             expected = BAD if detect == 1.0 else None
             _expect(victim.memory.get(0) == expected, "PHÁ: trí nhớ sai khi phát hiện/không phát hiện")
-    return "Tự rèn, giúp, phá: đúng phí, đúng điểm, đúng trí nhớ (cả phát hiện và không)."
+    # NGHỈ: chỉ có lương, không đổi gì khác.
+    agents = [_agent(0, 3, 3, 4), _agent(1, 3, 3, 4)]
+    match = Match(base, 0, policy=ScriptedPolicy({0: Action(REST), 1: Action(REST)}), agents=agents)
+    match.step()
+    for who in match.agents:
+        _expect(who.attrs == [3, 3, 4] and not who.memory, "NGHỈ mà chỉ số hay trí nhớ bị đổi")
+        _expect(_close(who.money, 10.0 + base.salary_per_role * 4), "NGHỈ mà tiền đổi ngoài lương")
+    return "Tự rèn, giúp, phá, nghỉ: đúng phí, đúng điểm, đúng trí nhớ (cả phát hiện và không)."
 
 
 def check_projects(cfg: Config) -> str:

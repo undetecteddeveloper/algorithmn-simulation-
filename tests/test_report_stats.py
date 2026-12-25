@@ -80,5 +80,17 @@ def test_comparison_report(tmp_path):
     payload = re.search(r'id="data">(.*?)</script>', out.read_text(encoding="utf-8"), re.S)
     data = json.loads(payload.group(1))
     assert data["compare"]["mine"] == "Giúp tốn phí 1"
-    assert data["compare"]["theirs"] == "Giúp miễn phí"
-    assert len(data["compare"]["series"]["gini"]) == 40
+    assert [o["name"] for o in data["compare"]["others"]] == ["Giúp miễn phí"]
+    assert len(data["compare"]["others"][0]["series"]["gini"]) == 40
+
+
+def test_four_rule_sets_in_one_report(tmp_path):
+    out = tmp_path / "bon_luat.html"
+    args = ["--people", "20", "--turns", "40", "--set", "allow_rest=true", "--compare", "allow_rest=false",
+            "--compare", "help_cost=1", "--compare", "help_cost=1,allow_rest=false", "-o", str(out)]
+    assert report.main(args) == 0
+    payload = re.search(r'id="data">(.*?)</script>', out.read_text(encoding="utf-8"), re.S)
+    compare = json.loads(payload.group(1))["compare"]
+    assert compare["mine"] == "Giúp miễn phí, có Nghỉ"
+    assert [o["name"] for o in compare["others"]] == [
+        "Giúp miễn phí, không Nghỉ", "Giúp tốn phí 1, có Nghỉ", "Giúp tốn phí 1, không Nghỉ"]

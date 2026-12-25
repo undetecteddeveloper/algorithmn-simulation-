@@ -88,3 +88,20 @@ def test_learner_uses_discounted_return():
 def test_config_rejects_nonsense(bad):
     with pytest.raises(ValueError):
         Config(**bad)
+
+
+def test_help_fee_is_charged_and_gates_the_action():
+    cfg = Config(help_cost=1.0, eps_start=1.0, eps_end=1.0)
+    world = make_world(cfg, (9, 1, 1), (1, 1, 1))
+    rules.do_help(world, world.agents[0], world.agents[1])
+    assert world.agents[0].money == 9.0
+    broke = [Agent(i, [i, 3, 0], 0.0, 0) for i in range(6)]
+    record = Match(cfg, 5, agents=broke).step()
+    assert not [e for e in record.events if e["type"] in ("help", "train", "sabotage")]
+
+
+def test_free_help_still_allowed_when_in_debt():
+    cfg = Config(eps_start=1.0, eps_end=1.0)
+    broke = [Agent(i, [i, 3, 0], -5.0, 0) for i in range(6)]
+    record = Match(cfg, 5, agents=broke).step()
+    assert [e for e in record.events if e["type"] == "help"]

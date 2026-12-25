@@ -24,6 +24,8 @@ METRIC_LABELS = {
     "refuse_to_bad": "Từ chối người từng chơi xấu",
     "gini": "Bất bình đẳng tiền (Gini) cuối trận",
     "gini_early": "Gini đầu trận (lượt 10% đầu)",
+    "skill_end": "Năng lực trung bình cuối trận (0–10)",
+    "comm_end": "Giao tiếp trung bình cuối trận (0–10)",
 }
 
 
@@ -47,6 +49,8 @@ def summarize(match: Match) -> dict:
         out[f"honest_to_{suffix}"] = table[memory][1] / asked if asked else None
     out["gini"] = rows[-1]["gini"]
     out["gini_early"] = rows[max(0, len(rows) // 10 - 1)]["gini"]
+    out["skill_end"] = rows[-1]["skill_mean"]
+    out["comm_end"] = rows[-1]["comm_mean"]
     for g in range(3):
         for field in ("money", "role", "total"):
             out[f"goal{g}_{field}"] = rows[-1][f"goal{g}_{field}"]
@@ -86,7 +90,7 @@ def sweep(cfg: Config, parameter: str, values: list, seeds: list[int], workers=N
 def variants(cfg: Config) -> list[tuple[str, Config]]:
     """Các cách đổi giả định mà trợ lý tự đặt ra (không ai duyệt)."""
     return [
-        ("Mặc định", cfg),
+        ("Như trận này", cfg),
         ("Ghế quyền lực không giới hạn", cfg.with_(role_zero_sum=False)),
         ("Ít coi trọng tương lai (gamma 0.5)", cfg.with_(gamma=0.5)),
         ("Rất coi trọng tương lai (gamma 0.99)", cfg.with_(gamma=0.99)),

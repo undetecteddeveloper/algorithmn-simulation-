@@ -106,7 +106,9 @@ a.person { color:inherit; cursor:pointer; text-decoration:underline; }
   <div class="tiles" id="tiles"></div>
   <nav class="tabs" role="tablist" id="tabs"></nav>
 
-  <section id="tab-trend">
+  <section id="tab-compare" class="hidden"></section>
+
+  <section id="tab-trend" class="hidden">
     <p class="sub">Đường biểu đồ là trung bình 10 tuần gần nhất. Vạch dọc là tuần đang xem; bấm vào biểu đồ để nhảy tới tuần đó.</p>
     <div class="grid2" id="charts"></div>
     <div class="card">
@@ -567,6 +569,61 @@ function renderLog() {
   $("log").replaceChildren(...list.map(e => el("li", { text: sentence(e) })));
 }
 
+/* ---------- so sánh với trận đối chứng ---------- */
+function formatMetric(key) {
+  if (key.startsWith("gini")) return v => v.toFixed(2);
+  return key.endsWith("_end") ? v => v.toFixed(1) : pct;
+}
+function renderCompare() {
+  const C = D.compare;
+  if (!C) return;
+  const box = $("tab-compare"), mine = C.mine, theirs = C.theirs;
+  box.append(el("p", { class: "sub", text: `Khác nhau duy nhất: ${C.changed.join(", ")}. Trận này: ${mine}. Đối chứng: ${theirs}. Cùng seed, cùng mọi thứ còn lại.` }));
+
+  const R = D.robustness, Q = C.robustness;
+  let columns, pick, note;
+  if (R && Q) {
+    const random = R.metrics["Chọn bừa (không học)"], otherRandom = Q.metrics["Chọn bừa (không học)"];
+    columns = [mine, theirs, "Chọn bừa, " + mine, "Chọn bừa, " + theirs];
+    const sources = [R.metrics[R.variants[0]], Q.metrics[Q.variants[0]], random, otherRandom];
+    pick = key => sources.map(s => s[key] ? `${formatMetric(key)(s[key].mean)} (${formatMetric(key)(s[key].min)}–${formatMetric(key)(s[key].max)})` : "–");
+    note = `Trung bình (nhỏ nhất – lớn nhất) qua ${R.seeds.length} seed. Tỷ lệ tính ở nửa sau trận.`;
+  } else {
+    columns = [mine, theirs];
+    pick = key => [D.summary, C.summary].map(s => s[key] === null ? "–" : formatMetric(key)(s[key]));
+    note = "Chỉ một trận mỗi bên, chưa đủ để kết luận. Xuất lại với --sweep để so qua nhiều seed.";
+  }
+  box.append(el("div", { class: "card" }, el("h3", { text: "Số đo đặt cạnh nhau" }), el("p", { class: "sub", text: note }),
+    el("div", { class: "scroll", style: "max-height:none" }, el("table", {},
+      el("tr", {}, el("th", { class: "text", text: "Số đo" }), ...columns.map(c => el("th", { text: c }))),
+      ...Object.entries(D.metricLabels).map(([key, label]) => el("tr", {}, el("td", { class: "text", text: label }), ...pick(key).map(v => el("td", { text: v }))))))));
+
+  if (R && Q) {
+    const tally = c => `${c.verdict} (${c.cells.reduce((a, x) => a + x.held, 0)}/${c.cells.reduce((a, x) => a + x.of, 0)})`;
+    box.append(el("div", { class: "card" }, el("h3", { text: "Kết luận đổi thế nào" }),
+      el("p", { class: "sub", text: "Số trong ngoặc là số trận đúng trên tổng số trận, gộp mọi biến thể giả định." }),
+      el("div", { class: "scroll", style: "max-height:none" }, el("table", {},
+        el("tr", {}, el("th", { class: "text", text: "Kết luận" }), el("th", { class: "text", text: mine }), el("th", { class: "text", text: theirs })),
+        ...R.conclusions.map((c, i) => el("tr", {}, el("td", { class: "text", text: c.text }), el("td", { class: "text", text: tally(c) }), el("td", { class: "text", text: tally(Q.conclusions[i]) })))))));
+  }
+
+  const grid = el("div", { class: "grid2" });
+  box.append(el("h2", { text: `Diễn biến theo tuần, seed ${D.seed}` }), grid);
+  const items = [
+    ["Lượt đi giúp", "share_help", pct], ["Lượt đi phá", "share_sabotage", pct], ["Lượt đi rủ", "share_invite", pct], ["Lượt tự rèn", "share_train", pct],
+    ["Tỷ lệ làm thật", "honest_rate", pct], ["Tha thứ", "forgive_rate", pct], ["Năng lực trung bình", "skill_mean", v => num(v)], ["Giao tiếp trung bình", "comm_mean", v => num(v)],
+    ["Tiền trung bình", "money_mean", v => num(v, 0)], ["Bất bình đẳng tiền (Gini)", "gini", v => num(v, 2)],
+  ];
+  const list = items.map(([title, key, fmt]) => {
+    const host = el("div", { class: "chart" });
+    const series = [{ name: mine, color: COL[0], values: rolling(S[key], 10) }, { name: theirs, color: COL[1], values: rolling(C.series[key], 10) }];
+    grid.append(el("div", { class: "card" }, el("h3", { text: title }), legend(series), host, tableView(series, fmt)));
+    return { host, series, opts: { fmt, min: 0, title }, api: null };
+  });
+  redrawOnResize.push(["compare", () => list.forEach(c => { c.api = lineChart(c.host, c.series, c.opts); })]);
+  onWeek.push(() => list.forEach(c => c.api && c.api.move()));
+}
+
 /* ---------- độ vững ---------- */
 function renderRobust() {
   const box = $("tab-robust"), R = D.robustness;
@@ -583,7 +640,7 @@ function renderRobust() {
   const names = Object.keys(R.metrics);
   const cell = (key, m) => {
     if (!m) return "–";
-    const f = key.startsWith("gini") ? v => v.toFixed(2) : pct;
+    const f = formatMetric(key);
     return `${f(m.mean)} (${f(m.min)}–${f(m.max)})`;
   };
   box.append(el("div", { class: "card" }, el("h3", { text: "Số đo ở nửa sau trận: trung bình (nhỏ nhất – lớn nhất)" }),
@@ -593,11 +650,12 @@ function renderRobust() {
 
 /* ---------- giải thích ---------- */
 function renderHelp() {
+  const fee = D.config.help_cost;
   const list = items => el("ul", {}, ...items.map(t => el("li", { text: t })));
   $("tab-help").append(
     el("div", { class: "card" }, el("h3", { text: "Luật chơi tóm tắt" }), list([
       "Mỗi người có năng lực, giao tiếp, vai trò (0–10); không ai được cao (≥7) cả ba. Cộng điểm làm cả ba cao thì một thuộc tính khác bị hạ xuống 6.",
-      "Mỗi tuần mỗi người chọn đúng một việc: Tự rèn (tốn phí), Giúp (miễn phí), Rủ làm chung, hoặc Phá (tốn phí). Mọi người chọn cùng lúc.",
+      `Mỗi tuần mỗi người chọn đúng một việc: Tự rèn (tốn phí), Giúp (${fee ? "tốn phí " + fee : "miễn phí"}), Rủ làm chung, hoặc Phá (tốn phí). Mọi người chọn cùng lúc.`,
       "Dự án chung: mỗi bên chọn làm thật (bỏ công) hoặc gian (không bỏ gì), không thấy lựa chọn của nhau. Quỹ sinh lời rồi chia theo vai trò. Người được rủ còn có thể từ chối.",
       "Mỗi người nhớ người khác là Chưa biết, Tử tế hoặc Chơi xấu theo sự việc gần nhất. Chuyện xấu có thể lan thành tin đồn.",
       "Không ai được gán tính cách. Ai cũng bắt đầu từ số 0 và tự học việc gì đem lại nhiều thứ mình muốn (Tiền, Thăng chức hoặc Chỉ số).",
@@ -605,7 +663,8 @@ function renderHelp() {
     el("div", { class: "card" }, el("h3", { text: "Giới hạn của kết luận" }), list([
       "Đây là mô phỏng theo luật tự đặt, không phải bằng chứng về con người thật.",
       "Ngoài ba thuộc tính, ràng buộc và mục tiêu riêng, mọi con số và cơ chế là mặc định do trợ lý đề xuất, chưa được người dùng duyệt.",
-      "Giúp là việc duy nhất vừa miễn phí vừa không rủi ro, nên nó kiêm luôn vai trò 'không làm gì'. Vì giúp dễ thành công, năng lực và giao tiếp của gần như cả công ty tiến đến 10, và ràng buộc 'không cao cả ba' ép vai trò xuống còn khoảng 6 trở xuống.",
+      fee ? "Giúp tốn phí mà không đem lại gì trực tiếp cho người giúp. Không có hành động 'nghỉ', nên Rủ làm chung là việc duy nhất không tốn phí."
+        : "Giúp là việc duy nhất vừa miễn phí vừa không rủi ro, nên nó kiêm luôn vai trò 'không làm gì'. Vì giúp dễ thành công, năng lực và giao tiếp của gần như cả công ty tiến đến 10, và ràng buộc 'không cao cả ba' ép vai trò xuống còn khoảng 6 trở xuống.",
       "Cách học rất đơn giản (bảng giá trị, nhìn 10 tuần về sau) và chỉ nhớ sự việc gần nhất. Không thấy một hành vi xuất hiện không có nghĩa là nó không thể xuất hiện với cách học khác.",
       "Mức thử ngẫu nhiên giảm dần trong trận, nên một phần thay đổi theo thời gian là do bớt thử, không phải do 'đổi tính'.",
     ])),
@@ -615,7 +674,7 @@ function renderHelp() {
 }
 
 /* ---------- khung ---------- */
-const TABS = [["trend", "Diễn biến"], ["people", "Cá nhân"], ["network", "Quan hệ"], ["log", "Nhật ký tuần"], ["robust", "Độ vững"], ["help", "Giải thích"]];
+const TABS = [...(D.compare ? [["compare", "So sánh"]] : []), ["trend", "Diễn biến"], ["people", "Cá nhân"], ["network", "Quan hệ"], ["log", "Nhật ký tuần"], ["robust", "Độ vững"], ["help", "Giải thích"]];
 let tab = "trend";
 function showTab(name) {
   tab = name;
@@ -654,7 +713,7 @@ let resizeTimer;
 addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => redrawOnResize.filter(([id]) => id === tab).forEach(([, f]) => f()), 150); });
 
 /* ---------- đầu trang ---------- */
-$("subtitle").textContent = `Seed ${D.seed} · ${N} người · ${T} tuần (1 lượt = 1 tuần). Kéo thanh tua để xem từng tuần.`;
+$("subtitle").textContent = `Seed ${D.seed} · ${N} người · ${T} tuần (1 lượt = 1 tuần)${D.config.help_cost ? " · Giúp tốn phí " + D.config.help_cost : ""}. Kéo thanh tua để xem từng tuần.`;
 const passed = D.checks.filter(c => c.ok).length;
 $("checks").append(el("summary", { text: `${passed === D.checks.length ? "✓" : "✗"} Kiểm tra trước trận: ${passed}/${D.checks.length} mục đạt (bấm để xem)` }),
   el("ul", {}, ...D.checks.map(c => el("li", { text: `${c.ok ? "✓" : "✗"} ${c.n}. ${c.name}: ${c.detail}` }))));
@@ -670,9 +729,10 @@ $("checks").append(el("summary", { text: `${passed === D.checks.length ? "✓" :
     el("p", { class: "sub", text: D.robustness ? "Đây chỉ là một trận. Xem tab Độ vững trước khi tin vào điều gì." : "Đây chỉ là một trận với một bộ tham số, chưa phải kết luận." }));
 })();
 
+renderCompare();
 renderRobust();
 renderHelp();
-showTab("trend");
+showTab(TABS[0][0]);
 setWeek(T);
 </script>
 </body>

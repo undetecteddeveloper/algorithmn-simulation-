@@ -81,9 +81,10 @@ class LearningPolicy:
                 helpable[ctx].append(j)
 
         options = []
+        can_help = me.money >= cfg.help_cost or cfg.help_cost == 0  # miễn phí thì nợ vẫn giúp được
         can_sabotage = me.money >= cfg.sabotage_cost
         for c in range(N_CONTEXTS):
-            if helpable[c]:
+            if can_help and helpable[c]:
                 options.append(HELP * N_CONTEXTS + c)
             if anyone[c]:
                 options.append(INVITE * N_CONTEXTS + c)

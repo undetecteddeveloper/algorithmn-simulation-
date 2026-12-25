@@ -2,6 +2,7 @@
 
     python report.py --seed 42            # một trận
     python report.py --seed 42 --sweep    # thêm mục kiểm độ vững (lâu hơn)
+    python report.py --set help_cost=1 --compare help_cost=0 --sweep   # so hai luật
 """
 from __future__ import annotations
 
@@ -80,9 +81,33 @@ def layout(match: Match) -> list:
     return [[scale(pos[i][0], xs), scale(pos[i][1], ys)] for i in range(len(match.agents))]
 
 
-def build_data(match: Match, checks: list, robustness: dict | None = None) -> dict:
+def _series(match: Match) -> dict:
+    rows = stats.series(match.history, stats.goals_of(match))
+    return {k: [None if r[k] is None else round(r[k], 4) for r in rows] for k in SERIES_KEYS}
+
+
+def comparison(match: Match, other: Match, robustness: dict | None = None) -> dict:
+    """Trận đối chứng (cùng seed, khác vài tham số) để đặt cạnh trận chính."""
+    mine, theirs = match.cfg.to_dict(), other.cfg.to_dict()
+    changed = [k for k in mine if mine[k] != theirs[k]]
+    def name(values: dict) -> str:
+        if changed == ["help_cost"]:
+            fee = values["help_cost"]
+            return f"Giúp tốn phí {fee:g}" if fee else "Giúp miễn phí"
+        return ", ".join(f"{k} = {values[k]:g}" for k in changed)
+
+    return {
+        "mine": name(mine),
+        "theirs": name(theirs),
+        "changed": [PARAM_LABELS.get(k, k) for k in changed],
+        "series": _series(other),
+        "summary": sweep.summarize(other),
+        "robustness": robustness,
+    }
+
+
+def build_data(match: Match, checks: list, robustness: dict | None = None, compare: dict | None = None) -> dict:
     goals = stats.goals_of(match)
-    rows = stats.series(match.history, goals)
     attrs = bytearray()
     money = array("i")
     for record in match.history:
@@ -105,7 +130,8 @@ def build_data(match: Match, checks: list, robustness: dict | None = None) -> di
         "attrs": _b64(bytes(attrs)),
         "money": _b64(money.tobytes()),
         "events": [[encode_event(e) for e in record.events] for record in match.history],
-        "series": {k: [None if r[k] is None else round(r[k], 4) for r in rows] for k in SERIES_KEYS},
+        "series": _series(match),
+        "compare": compare,
         "layout": layout(match),
         "summary": sweep.summarize(match),
         "metricLabels": sweep.METRIC_LABELS,
@@ -136,6 +162,8 @@ def main(argv=None) -> int:
     parser.add_argument("--people", type=int, help="số người (mặc định 100)")
     parser.add_argument("--turns", type=int, help="số tuần (mặc định 500)")
     parser.add_argument("--set", action="append", default=[], metavar="TÊN=GIÁTRỊ", help="đổi một tham số")
+    parser.add_argument("--compare", action="append", default=[], metavar="TÊN=GIÁTRỊ",
+                        help="chạy thêm một trận đối chứng khác ở tham số này")
     parser.add_argument("--sweep", action="store_true", help="thêm mục kiểm độ vững qua nhiều seed")
     parser.add_argument("--sweep-seeds", type=int, default=8)
     parser.add_argument("-o", "--out", help="đường dẫn file xuất")
@@ -147,6 +175,15 @@ def main(argv=None) -> int:
     if args.turns is not None:
         changes["n_turns"] = args.turns
     cfg = Config(**changes)
+    other_changes = dict(_parse_override(item) for item in args.compare)
+    other_cfg = cfg.with_(**other_changes) if other_changes else None
+    if other_cfg is not None:
+        if other_cfg == cfg or other_cfg.n_turns != cfg.n_turns:
+            raise SystemExit("--compare phải khác trận chính và giữ nguyên số tuần")
+        failed = [c for c in preflight(other_cfg) if not c.passed]
+        if failed:
+            print(f"Trận đối chứng trượt mục {failed[0].number}: {failed[0].detail}", file=sys.stderr)
+            return 1
 
     checks = preflight(cfg)
     for c in checks:
@@ -161,21 +198,25 @@ def main(argv=None) -> int:
     started = time.time()
     try:
         match = Match(cfg, args.seed).run()
+        other = Match(other_cfg, args.seed).run() if other_cfg is not None else None
     except InvariantError as error:
         print(error, file=sys.stderr)
         return 2
     print(f"Đã chạy trận seed {args.seed}: {cfg.n_agents} người x {cfg.n_turns} tuần, {time.time() - started:.1f}s")
 
-    robustness = None
+    robustness = other_robustness = None
     if args.sweep:
         started = time.time()
         seeds = list(range(args.seed, args.seed + args.sweep_seeds))
         robustness = sweep.robustness(cfg, seeds)
+        if other_cfg is not None:
+            other_robustness = sweep.robustness(other_cfg, seeds)
         print(f"Đã kiểm độ vững qua {len(seeds)} seed, {time.time() - started:.1f}s")
 
     out = Path(args.out or f"reports/bao_cao_seed{args.seed}.html")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(build_data(match, checks, robustness)), encoding="utf-8")
+    compare = comparison(match, other, other_robustness) if other is not None else None
+    out.write_text(render(build_data(match, checks, robustness, compare)), encoding="utf-8")
     print(f"Đã xuất {out} ({out.stat().st_size / 1e6:.1f} MB)")
     return 0
 

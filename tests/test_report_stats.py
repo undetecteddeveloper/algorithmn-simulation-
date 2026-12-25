@@ -71,3 +71,14 @@ def test_verdict_thresholds():
     assert sweep.verdict(0.9, 0.7) == "Đứng vững"
     assert sweep.verdict(0.9, 0.5) != "Đứng vững"
     assert sweep.verdict(0.1, 0.0) == "Không đúng"
+
+
+def test_comparison_report(tmp_path):
+    out = tmp_path / "so_sanh.html"
+    args = ["--people", "20", "--turns", "40", "--set", "help_cost=1", "--compare", "help_cost=0", "-o", str(out)]
+    assert report.main(args) == 0
+    payload = re.search(r'id="data">(.*?)</script>', out.read_text(encoding="utf-8"), re.S)
+    data = json.loads(payload.group(1))
+    assert data["compare"]["mine"] == "Giúp tốn phí 1"
+    assert data["compare"]["theirs"] == "Giúp miễn phí"
+    assert len(data["compare"]["series"]["gini"]) == 40

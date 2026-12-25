@@ -172,6 +172,7 @@ def do_train(world: World, actor: Agent, attr: int) -> None:
 
 def do_help(world: World, actor: Agent, target: Agent) -> None:
     cfg = world.cfg
+    actor.money -= cfg.help_cost
     better = [x for x in (SKILL, COMM, ROLE) if actor.attrs[x] > target.attrs[x]]
     attr = world.rng.choice(better) if better else None
     event = world.emit("help", a=actor.id, b=target.id, attr=attr, ok=False)

@@ -38,7 +38,8 @@ class Config:
     # RÈN
     train_cost: float = 1.0
     train_prob: float = 0.3
-    # GIÚP
+    # GIÚP (help_cost = 0 là luật ban đầu: giúp miễn phí)
+    help_cost: float = 0.0
     help_base: float = 0.3
     help_comm: float = 0.05
     # PHÁ
@@ -101,6 +102,7 @@ PARAM_LABELS = {
     "salary_per_role": "Lương mỗi tuần trên 1 điểm vai trò",
     "train_cost": "Phí tự rèn",
     "train_prob": "Xác suất tự rèn thành công",
+    "help_cost": "Phí giúp người khác (0 = miễn phí)",
     "help_base": "Xác suất giúp thành công (phần gốc)",
     "help_comm": "Cộng thêm cho mỗi điểm giao tiếp của người giúp",
     "sabotage_cost": "Phí phá hoại",

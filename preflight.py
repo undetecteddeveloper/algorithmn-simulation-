@@ -140,7 +140,8 @@ def check_solo_actions(cfg: Config) -> str:
         rules.do_help(world, helper, target)
         rules.flush_memory(world)
         _expect(target.skill == 4 + gained, f"GIÚP xác suất {base_p}: điểm sai")
-        _expect(_close(helper.money, 10.0) and helper.skill == 8, "GIÚP không tốn phí, không mất điểm")
+        _expect(_close(helper.money, 10.0 - cfg.help_cost), "GIÚP: phí sai")
+        _expect(helper.skill == 8, "người giúp không được mất điểm")
         _expect(target.memory.get(0) == NICE, "người được giúp phải nhớ TỬ TẾ")
     # PHÁ: thành công/thất bại x phát hiện/không phát hiện
     for success in (1.0, 0.0):
@@ -195,8 +196,8 @@ def check_projects(cfg: Config) -> str:
     )
     match = Match(c, 0, policy=policy, agents=agents)
     record = match.step()
-    for who in match.agents:
-        _expect(_close(who.money, 10.0 + c.salary_per_role * role), "từ chối mà tiền vẫn đổi")
+    for who, fee in zip(match.agents, (0.0, c.help_cost)):  # người 1 trả phí giúp
+        _expect(_close(who.money, 10.0 + c.salary_per_role * role - fee), "từ chối mà tiền vẫn đổi")
     _expect(any(e["type"] == "refused" for e in record.events), "thiếu sự kiện từ chối")
     return "Bốn tổ hợp thật/gian và từ chối khớp tính tay; đúng thế lưỡng nan."
 
